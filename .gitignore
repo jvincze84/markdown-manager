@@ -11,3 +11,7 @@ tests/e2e/test-results/
 tests/e2e/playwright-report/
 data/
 *.log
+
+# Core dumpok
+core
+core.[0-9]*
