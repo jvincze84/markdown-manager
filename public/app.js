@@ -775,6 +775,8 @@
     bind() {
       this.q('.layer-backdrop').addEventListener('click', () => this.close());
       this.q('.close').addEventListener('click', () => this.close());
+      this.q('.toc-toggle').addEventListener('click', () => this.toggleToc(this.q('.toc-menu').hidden));
+      this.el.addEventListener('click', (e) => { if (!e.target.closest('.toc-wrap')) this.toggleToc(false); });
       this.q('.hit-prev').addEventListener('click', () => this.gotoHit(this.hitIndex - 1));
       this.q('.hit-next').addEventListener('click', () => this.gotoHit(this.hitIndex + 1));
       this.q('.hit-clear').addEventListener('click', () => this.clearHighlight());
@@ -874,6 +876,48 @@
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    // ---------- Tartalomjegyzék ----------
+
+    /** A renderelt dokumentum címsoraiból építi fel a lenyíló listát. */
+    buildToc() {
+      const menu = this.q('.toc-menu');
+      const heads = [...this.q('.markdown-body').querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((h) => h.textContent.trim());
+      const top = Math.min(...heads.map((h) => Number(h.tagName[1])));
+      this.toc = heads.map((head) => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'toc-item';
+        item.textContent = head.textContent.trim();
+        item.style.setProperty('--level', Number(head.tagName[1]) - top);
+        item.addEventListener('click', () => {
+          this.toggleToc(false);
+          head.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        return { head, item };
+      });
+      menu.replaceChildren(...this.toc.map((t) => t.item));
+      this.updateToc();
+    }
+
+    /** Csak a dokumentum nézetben látszik (szerkesztés / diff közben nem), és ha van miből választani. */
+    updateToc() {
+      this.toggleToc(false);
+      this.q('.toc-wrap').hidden = this.q('.view').hidden || (this.toc || []).length < 2;
+    }
+
+    toggleToc(open) {
+      const menu = this.q('.toc-menu');
+      menu.hidden = !open;
+      this.q('.toc-toggle').setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      // az éppen olvasott fejezet kiemelése: az utolsó címsor, amely a nézet tetejénél vagy fölötte van
+      const limit = this.q('.view').getBoundingClientRect().top + 80;
+      const current = this.toc.filter((t) => t.head.getBoundingClientRect().top <= limit).pop();
+      this.toc.forEach((t) => t.item.classList.toggle('active', t === current));
+      if (current) menu.scrollTop = current.item.offsetTop - menu.clientHeight / 2;
+      else menu.scrollTop = 0;
+    }
+
     async load(source, rev) {
       if (source === 'diff') return this.loadDiff();
       this.q('.diff-view').hidden = true;
@@ -885,6 +929,7 @@
         this.data = await api(`/api/file?path=${encodeURIComponent(this.path)}&source=${src}${rev ? `&rev=${encodeURIComponent(rev)}` : ''}`);
       } catch (e) {
         this.q('.markdown-body').innerHTML = `<p class="err">${esc(e.message)}</p>`;
+        this.buildToc();
         return;
       }
       const d = this.data;
@@ -911,6 +956,7 @@
       else this.renderHistory();
       const body = this.q('.markdown-body');
       body.innerHTML = d.html;
+      this.buildToc();
       addCopyButtons(body);
       makeTablesSortable(body, () => this.reorderHits());
       this.applyHighlight();
@@ -993,6 +1039,7 @@
       this.q('.width').hidden = true;
       this.q('.hit-nav').hidden = true;
       this.q('.diff-view').hidden = false;
+      this.updateToc();
       this.q('.history').hidden = true;
       const added = (r.diff.match(/^\+(?!\+\+)/gm) || []).length;
       const removed = (r.diff.match(/^-(?!--)/gm) || []).length;
@@ -1070,6 +1117,7 @@
       this.q('.discard').hidden = on || !this.data?.editBranch;
       this.q('.view').hidden = on;
       this.q('.editor').hidden = !on;
+      this.updateToc();
       for (const s of ['.commit-msg', '.layout', '.save', '.cancel']) this.q(s).hidden = !on;
       this.q('.width').hidden = on;
       this.q('.history').hidden = on || !this.history?.length;
@@ -1724,6 +1772,9 @@
     } else if (e.key === 'Escape' && !repoDlg.hidden) {
       e.preventDefault();
       closeRepoDialog();
+    } else if (e.key === 'Escape' && layers.length && !layers[layers.length - 1].q('.toc-menu').hidden) {
+      e.preventDefault();
+      layers[layers.length - 1].toggleToc(false);
     } else if (e.key === 'Escape' && layers.length) {
       e.preventDefault();
       layers[layers.length - 1].close();

@@ -581,6 +581,71 @@ test('API: repó bemenet-ellenőrzés', async ({ request }) => {
   expect(repos.map((r) => r.id).sort()).toEqual(['kb', 'masik']);
 });
 
+test('tartalomjegyzék: lenyitás, ugrás, aktuális fejezet, Esc, elrejtés', async ({ page }) => {
+  const errors = collectErrors(page);
+  await home(page);
+  await openFile(page, 'kb/docs/guide/halozat.md');
+  const l = layer(page);
+  const menu = l.locator('.toc-menu');
+  const item = (name) => menu.getByRole('button', { name, exact: true });
+  await expect(menu).toBeHidden();
+  await l.locator('.toc-toggle').click();
+  await expect(menu).toBeVisible();
+  expect(await menu.locator('.toc-item').count()).toBe(await l.locator('.markdown-body :is(h1, h2, h3, h4, h5, h6)').count());
+  await expect(menu.locator('.toc-item').first()).toHaveText('Hálózati útmutató');
+  await expect(menu.locator('.toc-item.active')).toHaveText('Hálózati útmutató');
+
+  // ugrás: a lista bezárul, a fejezet a nézetbe kerül, újranyitva ez a kiemelt
+  await item('Fejezet 20').click();
+  await expect(menu).toBeHidden();
+  const head = l.locator('.markdown-body h2').filter({ hasText: /^Fejezet 20$/ });
+  await expect.poll(async () => {
+    const [h, v] = [await head.boundingBox(), await l.locator('.view').boundingBox()];
+    return Math.abs(h.y - v.y);
+  }).toBeLessThan(5);
+  await l.locator('.toc-toggle').click();
+  await expect(menu.locator('.toc-item.active')).toHaveText('Fejezet 20');
+
+  // Esc és máshova kattintás csak a listát zárja be, a dokumentumot nem
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(l).toBeVisible();
+  await l.locator('.toc-toggle').click();
+  await l.locator('.layer-title').click();
+  await expect(menu).toBeHidden();
+
+  // szerkesztés közben nincs tartalomjegyzék, utána újra van
+  await l.locator('.edit').click();
+  await expect(l.locator('.toc-wrap')).toBeHidden();
+  await l.locator('.cancel').click();
+  await expect(l.locator('.toc-wrap')).toBeVisible();
+
+  // mobil szélességen a lenyíló lista a képernyőn belül marad
+  await page.setViewportSize({ width: 412, height: 900 });
+  await l.locator('.toc-toggle').click();
+  const box = await menu.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(412);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.layer')).toHaveCount(0);
+
+  // diff nézetben rejtve; egyetlen címsornál nincs gomb
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openFile(page, 'kb/docs/config.md'); // a módosított változatban egy címsor van, a main-ben kettő
+  await expect(layer(page).locator('.toc-wrap')).toBeHidden();
+  await layer(page).locator('.source-toggle [data-src="base"]').click();
+  await expect(layer(page).locator('.toc-wrap')).toBeVisible();
+  await layer(page).locator('.source-toggle [data-src="diff"]').click();
+  await expect(layer(page).locator('.diff-view')).toBeVisible();
+  await expect(layer(page).locator('.toc-wrap')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await openFile(page, 'kb/docs/new.md');
+  await expect(layer(page).locator('.markdown-body h1')).toBeVisible();
+  await expect(layer(page).locator('.toc-wrap')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('PWA: manifest, ikonok, service worker, offline oldal', async ({ page, context, request }) => {
   const errors = collectErrors(page);
   // manifest + ikonok
