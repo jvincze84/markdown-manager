@@ -77,7 +77,7 @@ app.use('/assets', express.static(uploadsDir, { dotfiles: 'deny', index: false }
 const repos = new Map();
 const state = { syncing: false, error: null };
 
-const newRepoState = () => ({ lastSync: null, head: null, error: null, editBranches: new Map(), branchCommits: new Map(), fileCommits: new Map(), deletedFiles: new Set() });
+const newRepoState = () => ({ lastSync: null, head: null, error: null, editBranches: new Map(), branchCommits: new Map(), fileCommits: new Map(), newFileCommits: new Map(), deletedFiles: new Set() });
 
 function makeCtx(r, prevState = null) {
   const dir = reposLib.repoDir(r.id);
@@ -209,6 +209,7 @@ async function refreshBranches(ctx) {
   st.branchCommits = await g.editBranchCommits();
   const extras = []; // új fájlok (csak branch-en léteznek)
   const branchContents = new Map(); // módosított fájlok branch-tartalma (kereséshez)
+  const newFileCommits = new Map(); // új fájlok első commitja a branch-en (készítés ideje, szerző)
   const deleted = new Set(); // a branch-en törölt (törlésre jelölt) alap fájlok
   for (const [branch, file] of st.editBranches) {
     if (!file || g.branchName(file) !== branch) continue;
@@ -216,13 +217,18 @@ async function refreshBranches(ctx) {
     try {
       const content = await g.showFile(`origin/${branch}`, file);
       if (docs.hasBase(ctx.id, file)) branchContents.set(file, content);
-      else extras.push({ path: file, content });
+      else {
+        extras.push({ path: file, content });
+        const first = (await g.fileHistory(file, branch)).filter((c) => c.onBranch).pop();
+        if (first) newFileCommits.set(file, { date: first.date, author: first.author });
+      }
     } catch {
       // a fájl nincs a branch-en → ha az alap branch-en megvan, akkor törlésre jelölt
       if (docs.hasBase(ctx.id, file)) deleted.add(file);
     }
   }
   st.deletedFiles = deleted;
+  st.newFileCommits = newFileCommits;
   docs.setExtras(ctx.id, extras, branchContents);
 }
 
@@ -463,10 +469,15 @@ app.get('/api/files', (req, res) => {
   res.json(docs.list().map(({ rel, ...f }) => {
     const ctx = repos.get(f.repo);
     const st = fileState(ctx, rel);
+    const { first: baseFirst, ...commit } = ctx.state.fileCommits.get(rel) || {};
+    const first = f.isNew ? ctx.state.newFileCommits.get(rel) : baseFirst;
     return {
       ...f,
       ...st,
-      commit: ctx.state.fileCommits.get(rel) || null, // utolsó commit az alap branch-en
+      // szerző és készítés ideje: a front matterből, ennek hiányában a fájl első commitjából
+      author: f.author || first?.author || null,
+      created: f.created || first?.date || null,
+      commit: commit.hash ? commit : null, // utolsó commit az alap branch-en
       branchCommit: st.editBranch ? ctx.state.branchCommits.get(st.editBranch) || null : null, // utolsó mentés a szerkesztési branch-en
     };
   }));

@@ -646,6 +646,75 @@ test('tartalomjegyzék: lenyitás, ugrás, aktuális fejezet, Esc, elrejtés', a
   expect(errors).toEqual([]);
 });
 
+test('blog nézet: lapos lista, metaadatok, rendezés, szűrő, keresés, megjegyzés', async ({ page }) => {
+  const errors = collectErrors(page);
+  await home(page);
+  // a váltógomb a téma és a Sync gomb között van
+  const x = async (sel) => (await page.locator(sel).boundingBox()).x;
+  expect(await x('#theme-toggle')).toBeLessThan(await x('#view-toggle'));
+  expect(await x('#view-toggle')).toBeLessThan(await x('#sync'));
+
+  await expect(page.locator('#blog')).toBeHidden();
+  await page.click('#view-toggle');
+  await expect(page.locator('#tree')).toBeHidden();
+  await expect(page.locator('#expand-all')).toBeHidden();
+  const files = await (await page.request.get('/api/files')).json();
+  await expect(page.locator('.post')).toHaveCount(files.length);
+
+  // front matter: készítés dátuma innen, szerző az első commitból; a fejlécben lévő mezők nem ismétlődnek
+  const jira = page.locator('.post[data-path="kb/docs/jira-jegy.md"]');
+  await expect(jira.locator('h2')).toHaveText('Proxy beállítás jegy');
+  await expect(jira.locator('.post-author')).toHaveText('Teszt Elek');
+  await expect(jira.locator('.post-created time')).toHaveAttribute('datetime', '2026-11-11T14:45:37+01:00');
+  await expect(jira.locator('.post-modified time')).toHaveAttribute('datetime', '2026-01-10T10:00:00+01:00');
+  await expect(jira.locator('.post-meta dt')).toHaveText(['key', 'summary', 'status', 'priority', 'labels', 'url']);
+  await expect(jira.locator('.fm-tag')).toHaveText(['SM-428535', 'squid-proxy']);
+  // front matter nélkül: a készítés az első, a módosítás az utolsó commit
+  const env = page.locator('.post[data-path="kb/docs/env.md"]');
+  await expect(env.locator('.post-created time')).toHaveAttribute('datetime', '2026-01-10T10:00:00+01:00');
+  await expect(env.locator('.post-modified time')).not.toHaveAttribute('datetime', '2026-01-10T10:00:00+01:00');
+  await expect(env.locator('.post-meta')).toHaveCount(0);
+  // új (csak branch-en létező) fájl
+  const fresh = page.locator('.post[data-path="kb/docs/guide/telepites-linux.md"]');
+  await expect(fresh.locator('.badge.new')).toBeVisible();
+  await expect(fresh.locator('.post-author')).toHaveText('Teszt Elek');
+  await expect(fresh.locator('.post-created')).toBeVisible();
+
+  // rendezés: alapból csökkenő, majd növekvő
+  const times = () => page.locator('.post .post-modified time').evaluateAll((els) => els.map((e) => Date.parse(e.dateTime)));
+  const desc = await times();
+  expect(new Set(desc).size).toBeGreaterThan(1);
+  expect(desc).toEqual([...desc].sort((a, b) => b - a));
+  await page.click('#blog-sort [data-sort="asc"]');
+  expect(await times()).toEqual([...desc].sort((a, b) => a - b));
+
+  // a nézet és a rendezés újratöltés után is megmarad
+  await page.reload();
+  await expect(page.locator('#blog')).toBeVisible();
+  await expect(page.locator('#blog-sort [data-sort="asc"]')).toHaveClass(/active/);
+
+  // szűrő és keresés
+  await page.click('#filter-changed');
+  await expect(page.locator('.post')).toHaveCount(2);
+  await expect(page.locator('#changed')).toBeHidden();
+  await page.click('#filter-changed');
+  await page.fill('#search-name', 'env');
+  await expect(page.locator('.result')).toHaveCount(1);
+  await expect(page.locator('#blog')).toBeHidden();
+  await page.click('#clear-filters');
+  await expect(page.locator('#blog')).toBeVisible();
+
+  // megnyitás a címre kattintva, majd vissza a fára
+  await env.locator('h2 a').click();
+  await expect(layer(page).locator('.path')).toContainText('env.md');
+  await page.keyboard.press('Escape');
+  await page.click('#view-toggle');
+  await expect(page.locator('#tree')).toBeVisible();
+  await expect(page.locator('#blog')).toBeHidden();
+  await expect(page.locator('#blog-sort')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('PWA: manifest, ikonok, service worker, offline oldal', async ({ page, context, request }) => {
   const errors = collectErrors(page);
   // manifest + ikonok
@@ -697,6 +766,7 @@ test('mobil nézet: a felső sáv és az eszköztár nem lóg ki a képernyőbő
   expect(over).toBeLessThanOrEqual(0);
   const sync = await page.locator('#sync').boundingBox();
   expect(sync.x + sync.width).toBeLessThanOrEqual(412);
+  expect(sync.y).toBe((await page.locator('#new-file').boundingBox()).y); // a gombok egy sorban
   const exp = await page.locator('#collapse-all').boundingBox();
   expect(exp.x + exp.width).toBeLessThanOrEqual(412);
 });

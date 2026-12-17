@@ -65,6 +65,8 @@ Helyben **nincs Node** – minden Dockerben fut.
 - Repó felvétele/módosítása után azonnal sync indul (csak arra a repóra); sync közben nem lehet repót felvenni/módosítani (409).
 - Kliens: `repoFilter` (localStorage) – üres vagy mind kiválasztva = nincs szűrés; a fa repó csomópontjainál a
   *csukottakat* tároljuk (`closedRepos`), hogy egy új repó nyitva jelenjen meg.
+- Blog nézet (`renderBlog`, localStorage `view`, `blogSort`): a `/api/files` `author`, `created`, `meta` mezőiből; a szerző és a készítés ideje
+  a front matterből (`lib/docs.js` `blogInfo`), ennek hiányában a fájl első commitjából. A `meta` értékei a szerveren escape-elt HTML-ek (`fmValue`).
 
 ### Git munkafolyamat
 - Sync: `clone --filter=blob:none --no-checkout` + sparse-checkout (md + képek a repó könyvtára alatt), fetch alap branch + `md-edit/*`.

@@ -16,7 +16,8 @@ mkdir -p "$WORK/src"
 git -C "$WORK/src" -c init.defaultBranch=main init -q
 cp -r "$HERE/docs" "$WORK/src/"
 g add -A
-g commit -qm "Kezdeti dokumentumok"
+# rögzített, régi dátum: a készítés és az utolsó módosítás ideje (és a rendezés) így megkülönböztethető
+GIT_AUTHOR_DATE=2026-01-10T10:00:00+0100 GIT_COMMITTER_DATE=2026-01-10T10:00:00+0100 g commit -qm "Kezdeti dokumentumok"
 
 printf '\n## Második szakasz\n\nEz a 2. változat.\n' >> "$WORK/src/docs/env.md"
 g commit -qam "env: második szakasz"

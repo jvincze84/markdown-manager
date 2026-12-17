@@ -268,18 +268,77 @@
       : '<div class="rcount">No modified or new files.</div>';
   }
 
+  // ---------- Blog nézet: fa helyett lapos lista, utolsó módosítás szerint rendezve ----------
+
+  let blogView = localStorage.getItem('view') === 'blog';
+  let blogSort = localStorage.getItem('blogSort') === 'asc' ? 'asc' : 'desc';
+  /** Utolsó módosítás: módosított / új fájlnál a szerkesztési branch utolsó mentése, különben az alap branch commitja. */
+  const modifiedOf = (f) => (f.branchCommit || f.commit)?.date || null;
+
+  function blogDate(label, date) {
+    if (!date) return '';
+    // csak dátum (front matter): helyi éjfélként értelmezve, óra nélkül
+    const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(date);
+    const d = new Date(dayOnly ? `${date}T00:00` : date);
+    const text = dayOnly ? d.toLocaleDateString(LOCALE) : d.toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
+    return `<span class="post-${label.toLowerCase()}">${label}: <time datetime="${esc(date)}">${esc(text)}</time></span>`;
+  }
+
+  function renderBlog() {
+    const dir = blogSort === 'asc' ? 1 : -1;
+    const list = visibleFiles().filter((f) => !filterChanged || isChanged(f))
+      .map((f) => ({ f, t: modifiedOf(f) ? Date.parse(modifiedOf(f)) : null }))
+      .sort((a, b) => {
+        if (a.t === null || b.t === null) return (a.t === null) - (b.t === null); // ismeretlen dátum mindig a végére
+        return (a.t - b.t) * dir || collator.compare(a.f.title, b.f.title);
+      });
+    $('#blog').innerHTML = list.map(({ f }) => `
+      <article class="post${f.isDeleted ? ' deleted' : ''}" data-path="${esc(f.path)}">
+        <div class="post-head">
+          <h2><a href="#" title="${esc(f.docPath)}">${esc(f.title)}</a></h2>${badgeOf(f)}${prButton(f)}
+        </div>
+        <div class="post-by">${f.author ? `<span class="post-author">${esc(f.author)}</span>` : ''}${blogDate('Created', f.created)}${blogDate('Modified', modifiedOf(f))}</div>
+        ${f.meta.length ? `<dl class="post-meta">${f.meta.map(([k, html]) => `<div><dt>${esc(k)}</dt><dd>${html}</dd></div>`).join('')}</dl>` : ''}
+      </article>`).join('')
+      || (files.length ? `<div class="rcount">${filterChanged ? 'No modified or new files.' : 'There are no files in the selected repositories.'}</div>` : '');
+    for (const b of $('#blog-sort').children) {
+      b.classList.toggle('active', b.dataset.sort === blogSort);
+      b.setAttribute('aria-pressed', b.dataset.sort === blogSort);
+    }
+  }
+
+  $('#view-toggle').addEventListener('click', () => {
+    blogView = !blogView;
+    localStorage.setItem('view', blogView ? 'blog' : 'tree');
+    renderView();
+  });
+  $('#blog-sort').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    blogSort = b.dataset.sort;
+    localStorage.setItem('blogSort', blogSort);
+    renderBlog();
+  });
+
   function renderView() {
     const n = visibleFiles().filter(isChanged).length;
     $('#filter-count').textContent = n;
     $('#filter-changed').classList.toggle('active', filterChanged);
     const searching = searchActive();
+    // a gomb azt a nézetet mutatja, amelyikre vált
+    $('#view-toggle').innerHTML = blogView ? '🗂<span class="view-label">Tree</span>' : '📰<span class="view-label">Blog</span>';
+    $('#view-toggle').title = blogView ? 'Switch to tree view' : 'Switch to blog view';
+    $('#view-toggle').setAttribute('aria-label', $('#view-toggle').title);
     renderTree();
-    if (filterChanged) renderChanged();
-    $('#tree').hidden = searching || filterChanged;
+    if (blogView) renderBlog();
+    else if (filterChanged) renderChanged();
+    $('#tree').hidden = searching || filterChanged || blogView;
+    $('#blog').hidden = searching || !blogView;
     $('#clear-filters').hidden = !searching && !filterChanged && !repoFilterActive();
     const hasDirs = visibleFiles().length > 0;
-    $('#expand-all').hidden = $('#collapse-all').hidden = searching || filterChanged || !hasDirs;
-    $('#changed').hidden = searching || !filterChanged;
+    $('#expand-all').hidden = $('#collapse-all').hidden = searching || filterChanged || blogView || !hasDirs;
+    $('#blog-sort').hidden = searching || !blogView || !hasDirs;
+    $('#changed').hidden = searching || !filterChanged || blogView;
     $('#results').hidden = !searching;
     if (searching) doSearch();
   }
@@ -392,8 +451,9 @@
     const seq = ++searchSeq;
     if (!name && !q) {
       $('#results').hidden = true;
-      $('#tree').hidden = filterChanged;
-      $('#changed').hidden = !filterChanged;
+      $('#tree').hidden = filterChanged || blogView;
+      $('#changed').hidden = !filterChanged || blogView;
+      $('#blog').hidden = !blogView;
       return;
     }
     const repos = repoFilterActive() ? `&repos=${encodeURIComponent([...repoFilter].join(','))}` : '';
@@ -402,6 +462,7 @@
     if (filterChanged) results = results.filter(isChanged);
     $('#tree').hidden = true;
     $('#changed').hidden = true;
+    $('#blog').hidden = true;
     $('#results').hidden = false;
     const scope = [
       name && `file name: “${esc(name)}”`,
@@ -433,14 +494,14 @@
   }
 
   document.addEventListener('click', (e) => {
-    if (e.target.closest('.pr-link, a.fhash') || e.target.closest('.layer')) return;
+    if (e.target.closest('.pr-link, a.fhash, .post-meta a') || e.target.closest('.layer')) return;
     const edit = e.target.closest('.fedit');
     if (edit) {
       e.preventDefault();
       openLayer(edit.dataset.path, null, { edit: true });
       return;
     }
-    const el = e.target.closest('a.file, .result[data-path], .crow[data-path]');
+    const el = e.target.closest('a.file, .result[data-path], .crow[data-path], .post[data-path]');
     if (el) {
       e.preventDefault();
       // tartalomkeresés találatánál a megnyitott fájlban kijelöljük a keresett szöveget

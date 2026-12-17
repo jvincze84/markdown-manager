@@ -48,6 +48,7 @@
     <button id="new-file" class="btn" title="Create a new markdown file">＋ New file</button>
     <button id="manage-repos" class="btn" title="Add, edit, remove repositories">⚙ Repos</button>
     <button id="theme-toggle" class="btn" title="Theme: auto"></button>
+    <button id="view-toggle" class="btn"></button>
     <div class="sync-wrap">
       <button id="sync" class="btn primary" title="Download / update repositories">⟳ Sync ▾</button>
       <div id="sync-menu" class="repo-menu sync-menu" hidden></div>
@@ -71,12 +72,17 @@
       </div>
       <button id="clear-filters" class="btn" title="Clear search fields and filters" hidden>✕ Clear filters</button>
       <span class="toolbar-spacer"></span>
+      <div id="blog-sort" class="seg" role="group" aria-label="Sort by last modified" hidden>
+        <button type="button" data-sort="desc" title="Sort by last modified, newest first">↓ Newest first</button>
+        <button type="button" data-sort="asc" title="Sort by last modified, oldest first">↑ Oldest first</button>
+      </div>
       <button id="expand-all" class="btn sm" title="Expand all folders">⊞ Expand all</button>
       <button id="collapse-all" class="btn sm" title="Collapse all folders">⊟ Collapse all</button>
     </div>
     <section id="results" class="results" hidden></section>
     <section id="changed" class="results" hidden></section>
     <section id="tree" class="tree"></section>
+    <section id="blog" class="results" hidden></section>
     <div id="empty" class="empty" hidden></div>
   </main>
 

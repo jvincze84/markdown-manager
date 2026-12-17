@@ -77,6 +77,12 @@ The UI is in English (buttons, messages, sync log, API error messages); dates us
   The same repository can be added several times (with different IDs) as long as the directories do not overlap: e.g. `docs` and
   `wiki` are fine, but `docs` and `docs/other` are not, and if the repository is added with its root (empty directory), nothing
   else can be added next to it. This also applies when editing. Each such entry has its own local clone.
+- **Blog view**: the "📰 Blog" button in the header (between the theme and Sync buttons) switches from the folder tree to a flat list of the files, and
+  "🗂 Tree" switches back. Each entry shows the title in larger type, the author, the creation and last modification dates, and the remaining front matter
+  fields, if any. The list can be sorted by last modification, newest or oldest first. The author and the creation date come from the front matter
+  (`author` / `authors`, `created` / `date`), or from the file's first commit if missing; the last modification is always the last commit
+  (for modified files, the last save on the edit branch). The repository and "Modified / new" filters apply here too; search shows the usual result list.
+  The browser remembers the view and the sort order.
 - **Paths**: every file path is `<repository ID>/<path in the repository>` (e.g. `kb/docs/guide/install.md`); in the
   tree the repository is the top level (📦), with the contents of its directory below. In markdown, links starting with `/`
   are relative to the repository root; relative links pointing outside the repository are not resolved.
