@@ -62,7 +62,7 @@ A felület angol nyelvű (gombok, üzenetek, sync napló, API hibaüzenetek); a 
   ha van. A lista az utolsó módosítás szerint rendezhető, csökkenő („Newest first”) vagy növekvő („Oldest first”) sorrendbe. A szerző és a készítés dátuma a
   front matterből jön (`author` / `authors`, `created` / `date`), ennek hiányában a fájl első commitjából; az utolsó módosítás mindig az
   utolsó commit (módosított fájlnál a szerkesztési branch utolsó mentése). A repó szűrő és a „Modified / new” szűrő itt is érvényes; keresésnél a
-  szokásos találati lista látszik. A nézetet és a rendezést a böngésző megjegyzi.
+  szokásos találati lista látszik. Az elemek 20-asával, görgetésre kerülnek az oldalra. A nézetet és a rendezést a böngésző megjegyzi.
 - **Útvonalak**: minden fájl útvonala `<repó azonosító>/<útvonal a repóban>` (pl. `kb/docs/guide/install.md`); a
   fában a repó a legfelső szint (📦), alatta a repó könyvtárának tartalma. A markdownban a `/` kezdetű
   hivatkozások a repó gyökeréhez képest értendők; repóból kivezető relatív hivatkozás nem oldódik fel.

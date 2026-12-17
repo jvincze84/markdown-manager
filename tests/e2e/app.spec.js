@@ -715,6 +715,44 @@ test('blog nézet: lapos lista, metaadatok, rendezés, szűrő, keresés, megjeg
   expect(errors).toEqual([]);
 });
 
+test('blog nézet: a kártyák görgetésre, adagokban töltődnek be', async ({ page, context }) => {
+  const errors = collectErrors(page);
+  // 70 fájl a tesztrepó egyik fájljából sokszorozva, különböző módosítási dátummal
+  await context.route('**/api/files', async (route) => {
+    const list = await (await route.fetch()).json();
+    const f = list.find((x) => x.path === 'kb/docs/new.md');
+    await route.fulfill({ json: Array.from({ length: 70 }, (_, i) => ({
+      ...f, path: `kb/docs/n${i}.md`, docPath: `kb/n${i}.md`, title: `N${i}`, commit: { ...f.commit, date: new Date(Date.UTC(2026, 0, 1 + i)).toISOString() },
+    })) });
+  });
+  await home(page);
+  await page.click('#view-toggle');
+  const posts = page.locator('.post');
+  await expect(page.locator('.blog-more')).toContainText('of 70');
+  await page.waitForTimeout(300); // görgetés nélkül magától nem tölt tovább
+  const first = await posts.count();
+  expect(first).toBeLessThan(70);
+
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 20000);
+  await expect.poll(() => posts.count()).toBeGreaterThan(first);
+  await expect(async () => {
+    await page.mouse.wheel(0, 20000);
+    await expect(posts).toHaveCount(70, { timeout: 200 });
+  }).toPass({ timeout: 10000 });
+  await expect(page.locator('.blog-more')).toHaveCount(0);
+  // minden elem pontosan egyszer, sorrendben
+  expect(await posts.locator('h2').allTextContents()).toEqual(Array.from({ length: 70 }, (_, i) => `N${69 - i}`));
+
+  // rendezés váltásakor elölről indul
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.click('#blog-sort [data-sort="asc"]');
+  await expect(posts.first().locator('h2')).toHaveText('N0');
+  await page.waitForTimeout(300);
+  expect(await posts.count()).toBeLessThan(70);
+  expect(errors).toEqual([]);
+});
+
 test('PWA: manifest, ikonok, service worker, offline oldal', async ({ page, context, request }) => {
   const errors = collectErrors(page);
   // manifest + ikonok

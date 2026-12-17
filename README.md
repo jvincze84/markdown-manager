@@ -82,7 +82,7 @@ The UI is in English (buttons, messages, sync log, API error messages); dates us
   fields, if any. The list can be sorted by last modification, newest or oldest first. The author and the creation date come from the front matter
   (`author` / `authors`, `created` / `date`), or from the file's first commit if missing; the last modification is always the last commit
   (for modified files, the last save on the edit branch). The repository and "Modified / new" filters apply here too; search shows the usual result list.
-  The browser remembers the view and the sort order.
+  Entries are added to the page in batches of 20 as you scroll. The browser remembers the view and the sort order.
 - **Paths**: every file path is `<repository ID>/<path in the repository>` (e.g. `kb/docs/guide/install.md`); in the
   tree the repository is the top level (📦), with the contents of its directory below. In markdown, links starting with `/`
   are relative to the repository root; relative links pointing outside the repository are not resolved.

@@ -284,23 +284,54 @@
     return `<span class="post-${label.toLowerCase()}">${label}: <time datetime="${esc(date)}">${esc(text)}</time></span>`;
   }
 
-  function renderBlog() {
-    const dir = blogSort === 'asc' ? 1 : -1;
-    const list = visibleFiles().filter((f) => !filterChanged || isChanged(f))
-      .map((f) => ({ f, t: modifiedOf(f) ? Date.parse(modifiedOf(f)) : null }))
-      .sort((a, b) => {
-        if (a.t === null || b.t === null) return (a.t === null) - (b.t === null); // ismeretlen dátum mindig a végére
-        return (a.t - b.t) * dir || collator.compare(a.f.title, b.f.title);
-      });
-    $('#blog').innerHTML = list.map(({ f }) => `
+  // Egyszerre csak egy adag kártya kerül a DOM-ba, a többi görgetésre (a lista végén lévő jelző láthatóvá válásakor)
+  const BLOG_PAGE = 20;
+  let blogList = [];
+  let blogShown = 0;
+  let blogKey = ''; // rendezés + szűrők; ha változik, a lista elölről indul
+
+  const blogCard = (f) => `
       <article class="post${f.isDeleted ? ' deleted' : ''}" data-path="${esc(f.path)}">
         <div class="post-head">
           <h2><a href="#" title="${esc(f.docPath)}">${esc(f.title)}</a></h2>${badgeOf(f)}${prButton(f)}
         </div>
         <div class="post-by">${f.author ? `<span class="post-author">${esc(f.author)}</span>` : ''}${blogDate('Created', f.created)}${blogDate('Modified', modifiedOf(f))}</div>
         ${f.meta.length ? `<dl class="post-meta">${f.meta.map(([k, html]) => `<div><dt>${esc(k)}</dt><dd>${html}</dd></div>`).join('')}</dl>` : ''}
-      </article>`).join('')
-      || (files.length ? `<div class="rcount">${filterChanged ? 'No modified or new files.' : 'There are no files in the selected repositories.'}</div>` : '');
+      </article>`;
+
+  const blogObserver = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) showBlogUntil(blogShown + BLOG_PAGE);
+  }, { rootMargin: '600px 0px' }); // kicsivel előbb tölt, hogy görgetés közben ne látszódjon
+
+  /** A lista kiegészítése az első `count` elemig; a már kint lévő kártyákhoz nem nyúl. */
+  function showBlogUntil(count) {
+    $('#blog .blog-more')?.remove();
+    blogObserver.disconnect();
+    $('#blog').insertAdjacentHTML('beforeend', blogList.slice(blogShown, count).map(blogCard).join(''));
+    blogShown = Math.min(count, blogList.length);
+    if (blogShown >= blogList.length) return;
+    const more = document.createElement('div');
+    more.className = 'rcount blog-more';
+    more.textContent = `${blogShown} of ${blogList.length} files shown, scroll for more`;
+    $('#blog').append(more);
+    blogObserver.observe(more); // új jelző → ha még mindig látszik, újra jelez
+  }
+
+  function renderBlog() {
+    const dir = blogSort === 'asc' ? 1 : -1;
+    blogList = visibleFiles().filter((f) => !filterChanged || isChanged(f))
+      .map((f) => ({ f, t: modifiedOf(f) ? Date.parse(modifiedOf(f)) : null }))
+      .sort((a, b) => {
+        if (a.t === null || b.t === null) return (a.t === null) - (b.t === null); // ismeretlen dátum mindig a végére
+        return (a.t - b.t) * dir || collator.compare(a.f.title, b.f.title);
+      }).map(({ f }) => f);
+    // mentés / sync utáni frissítéskor ugyanannyi elem marad kint, hogy a görgetés ne ugorjon el
+    const key = JSON.stringify([blogSort, filterChanged, [...repoFilter]]);
+    const count = key === blogKey ? Math.max(blogShown, BLOG_PAGE) : BLOG_PAGE;
+    blogKey = key;
+    blogShown = 0;
+    $('#blog').innerHTML = blogList.length ? '' : (files.length ? `<div class="rcount">${filterChanged ? 'No modified or new files.' : 'There are no files in the selected repositories.'}</div>` : '');
+    showBlogUntil(count);
     for (const b of $('#blog-sort').children) {
       b.classList.toggle('active', b.dataset.sort === blogSort);
       b.setAttribute('aria-pressed', b.dataset.sort === blogSort);

@@ -67,6 +67,7 @@ Helyben **nincs Node** – minden Dockerben fut.
   *csukottakat* tároljuk (`closedRepos`), hogy egy új repó nyitva jelenjen meg.
 - Blog nézet (`renderBlog`, localStorage `view`, `blogSort`): a `/api/files` `author`, `created`, `meta` mezőiből; a szerző és a készítés ideje
   a front matterből (`lib/docs.js` `blogInfo`), ennek hiányában a fájl első commitjából. A `meta` értékei a szerveren escape-elt HTML-ek (`fmValue`).
+  A kártyák `BLOG_PAGE` (20) elemű adagokban, görgetésre kerülnek a DOM-ba (`showBlogUntil`, `IntersectionObserver`); a `/api/files` továbbra is a teljes listát adja.
 
 ### Git munkafolyamat
 - Sync: `clone --filter=blob:none --no-checkout` + sparse-checkout (md + képek a repó könyvtára alatt), fetch alap branch + `md-edit/*`.

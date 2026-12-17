@@ -83,6 +83,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 
 /* ---------- Blog nézet ---------- */
 #blog { gap: 12px; }
+.blog-more { padding: 8px; text-align: center; }
 #blog-sort button { height: 24px; font-size: 12px; }
 .post { padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .post:hover { border-color: var(--accent); box-shadow: 0 1px 4px rgba(9,105,218,.15); }
